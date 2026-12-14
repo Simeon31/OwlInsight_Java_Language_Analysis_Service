@@ -1,0 +1,117 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  application:
+    name: OwlInsight_Java_Language_Service
+  mongodb:
+    uri: ${MONGODB_URI}
+    database: ${MONGODB_DATABASE:java_analysis}
+  data:
+    mongodb:
+      # Creates the @Indexed / @CompoundIndex indexes (user history, status, request_id lookups)
+      auto-index-creation: true
+
+# Same Ollama models as the English service
+embedding-model:
+  model-name: ${EMBEDDING_MODEL_NAME:qwen3-embedding:4b}
+
+chat-model:
+  model-name: ${CHAT_MODEL_NAME:qwen3.5:latest}
+  temperature: ${CHAT_MODEL_TEMPERATURE:0.1}
+  timeout-seconds: ${CHAT_MODEL_TIMEOUT_SECONDS:180}
+  context-window: ${CHAT_MODEL_CONTEXT_WINDOW:16384}
+  log-requests: ${CHAT_MODEL_LOG_REQUESTS:false}
+
+ollama:
+  base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+
+java-analysis:
+  # Java releases users can choose from. Releases newer than the JDK running this service are hidden,
+  # because javac can only check code for releases up to its own.
+  supported-java-versions: ${SUPPORTED_JAVA_VERSIONS:8,11,17,21}
+  default-java-version: ${DEFAULT_JAVA_VERSION:21}
+  # At most this many compiler errors get an explanation and correction from the model.
+  # Later ones are usually consequences of the first (javac error recovery) and keep only the compiler message.
+  max-explained-diagnostics: ${MAX_EXPLAINED_DIAGNOSTICS:15}
+  # Analyses run in the background; the client polls GET /api/java-analyses/{id}
+  worker:
+    threads: ${ANALYSIS_WORKER_THREADS:2}
+    queue-capacity: ${ANALYSIS_QUEUE_CAPACITY:50}
+
+rag:
+  ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
+  # Fetched pages are cached on disk so re-ingestion and retries do not download them again
+  cache-dir: ${RAG_CACHE_DIR:.rag-cache}
+  chunk:
+    max-chars: ${RAG_CHUNK_MAX_CHARS:900}
+    overlap-chars: ${RAG_CHUNK_OVERLAP_CHARS:150}
+  retrieval:
+    # Atlas score = (1 + cosine) / 2. Starting value; calibrate on the ingested corpus like the English service did.
+    min-score: ${RAG_MIN_SCORE:0.75}
+    min-excerpt-length: ${RAG_MIN_EXCERPT_LENGTH:120}
+    excerpts-per-diagnostic: ${RAG_EXCERPTS_PER_DIAGNOSTIC:2}
+    max-prompt-excerpts: ${RAG_MAX_PROMPT_EXCERPTS:8}
+    references-per-suggestion: ${RAG_REFERENCES_PER_SUGGESTION:2}
+  # Official Java documentation: the Java Language Specification (formal rules) and the dev.java
+  # "Learn" tutorials (readable explanations). Each page is ingested once, keyed by its content hash.
+  sources:
+    - name: Java Language Specification (SE 21)
+      content-selector: body
+      urls:
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-3.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-7.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-9.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-10.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html
+        - https://docs.oracle.com/javase/specs/jls/se21/html/jls-19.html
+    - name: dev.java Learn
+      content-selector: div.learn-article
+      urls:
+        - https://dev.java/learn/language/constructs/basics/variables/
+        - https://dev.java/learn/language/constructs/basics/primitive-types/
+        - https://dev.java/learn/language/constructs/basics/using-var/
+        - https://dev.java/learn/language/constructs/basics/arrays/
+        - https://dev.java/learn/language/constructs/basics/using-operators/
+        - https://dev.java/learn/language/constructs/basics/all-operators/
+        - https://dev.java/learn/language/constructs/basics/expressions-statements-blocks/
+        - https://dev.java/learn/language/constructs/basics/controlling-flow/
+        - https://dev.java/learn/language/constructs/basics/switch-statement/
+        - https://dev.java/learn/language/constructs/basics/switch-expression/
+        - https://dev.java/learn/language/constructs/numbers-strings/strings/
+        - https://dev.java/learn/language/constructs/numbers-strings/characters/
+        - https://dev.java/learn/language/oop/classes-objects/creating-classes/
+        - https://dev.java/learn/language/oop/classes-objects/defining-methods/
+        - https://dev.java/learn/language/oop/classes-objects/defining-constructors/
+        - https://dev.java/learn/language/oop/classes-objects/creating-objects/
+        - https://dev.java/learn/language/oop/classes-objects/calling-methods-constructors/
+        - https://dev.java/learn/language/oop/classes-objects/more-on-classes/
+        - https://dev.java/learn/language/oop/classes-objects/nested-classes/
+        - https://dev.java/learn/language/oop/classes-objects/enums/
+        - https://dev.java/learn/language/oop/records/
+        - https://dev.java/learn/language/oop/interfaces/defining-interfaces/
+        - https://dev.java/learn/language/oop/inheritance/what-is-inheritance/
+        - https://dev.java/learn/language/oop/inheritance/overriding/
+        - https://dev.java/learn/language/oop/inheritance/abstract-classes/
+        - https://dev.java/learn/language/oop/packages/
+        - https://dev.java/learn/language/annotations-exceptions/exceptions/catching-handling/
+        - https://dev.java/learn/language/annotations-exceptions/exceptions/throwing/
+
+mongodb:
+  database: ${MONGODB_DATABASE:java_analysis}
+  # Separate from the English service's "documents" collection, so the two knowledge bases never mix
+  collection: ${MONGODB_COLLECTION:java_documents}
+  vector-index: ${MONGODB_VECTOR_INDEX:java_vector_index}
+  create-index: ${MONGODB_CREATE_INDEX:true}
+  # qwen3-embedding:4b -> 2560
+  embedding-dimension: ${MONGODB_EMBEDDING_DIMENSION:2560}
+
+springdoc:
+  swagger-ui:
+    path: "/swagger-ui.html"
+  api-docs:
+    path: "/api-docs"
