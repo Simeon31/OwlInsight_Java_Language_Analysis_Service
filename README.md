@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # OwlInsight_Java_Language_Service
 
 Finds the syntax errors in a user's Java code, explains them and proposes corrections the user can
@@ -113,3 +114,6 @@ Docker: `docker compose up --build` (put the Atlas URI in `secrets`).
 | Language profile selection | Java release selector (`/java-versions`), checked with `javac --release N` |
 | Failures show an error and offer a re-run | Status FAILED + `failureReason`; `POST /{id}/rerun`; client "Re-run analysis" |
 | Continue with subsequent analysis | "Use in editor" moves the corrected code back for a new analysis; recent-analysis list |
+=======
+# OwlInsight_Java_Language_Analysis_Service
+>>>>>>> 24c3cfcc8c25cce7454608d38e00f8231de0fa84
