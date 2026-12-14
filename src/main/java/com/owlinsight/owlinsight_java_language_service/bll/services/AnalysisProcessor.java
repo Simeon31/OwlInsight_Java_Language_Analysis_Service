@@ -105,7 +105,7 @@ public class AnalysisProcessor {
      * Stores the failure on a fresh copy of the request: the in-memory one may already be COMPLETED
      * (when only its final save failed) and may hold partial results. Without this, a failed save would
      * leave the request QUEUED or PROCESSING and the user would wait forever instead of seeing a re-run option.
-     * If the store itself is down, the request is failed on the next startup ({@link UnfinishedAnalysisRecovery}).
+     * If the store itself is down, {@link UnfinishedAnalysisRecovery} fails the request once the store is back.
      */
     private void markFailed(UUID requestId, String reason) {
         try {

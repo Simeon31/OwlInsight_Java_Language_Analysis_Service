@@ -32,6 +32,8 @@
         <maven.compiler.release>21</maven.compiler.release>
         <langchain4j.version>1.13.0</langchain4j.version>
         <langchain4j.beta.version>1.13.0-beta23</langchain4j.beta.version>
+        <!-- Keep equal to the version langchain4j-bedrock uses (mvn dependency:tree) -->
+        <awssdk.version>2.41.34</awssdk.version>
         <springdoc.version>3.2.0</springdoc.version>
         <jsoup.version>1.24.1</jsoup.version>
         <surefire.excludedGroups>integration</surefire.excludedGroups>
@@ -79,6 +81,16 @@
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-ollama-spring-boot4-starter</artifactId>
             <version>${langchain4j.beta.version}</version>
+        </dependency>
+        <!-- Amazon Bedrock models, used with ai.provider=bedrock -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-bedrock</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>apache-client</artifactId>
+            <version>${awssdk.version}</version>
         </dependency>
         <dependency>
             <groupId>dev.langchain4j</groupId>

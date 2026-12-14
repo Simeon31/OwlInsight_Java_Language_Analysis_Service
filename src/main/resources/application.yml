@@ -25,6 +25,10 @@ chat-model:
   context-window: ${CHAT_MODEL_CONTEXT_WINDOW:16384}
   log-requests: ${CHAT_MODEL_LOG_REQUESTS:false}
 
+# Where the models run: ollama (local) or bedrock (see application-aws.yml)
+ai:
+  provider: ${AI_PROVIDER:ollama}
+
 ollama:
   base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
 
@@ -43,6 +47,8 @@ java-analysis:
 
 rag:
   ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
+  # Stop after ingesting: for running the ingestion as a one-off task
+  exit-after-ingestion: ${RAG_EXIT_AFTER_INGESTION:false}
   # Fetched pages are cached on disk so re-ingestion and retries do not download them again
   cache-dir: ${RAG_CACHE_DIR:.rag-cache}
   chunk:

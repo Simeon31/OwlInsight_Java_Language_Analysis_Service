@@ -48,7 +48,10 @@ import java.util.List;
  *   <li>page changed, an earlier run crashed half-way, or segments exist without a record: that page's
  *       segments are deleted and it is ingested again, so the store never holds duplicates.</li>
  * </ul>
- * Downloaded pages are cached on disk ({@code rag.cache-dir}); delete the cache to pick up new versions.
+ * Records are kept per vector collection. A collection filled with vectors of another dimension is never
+ * touched: switching the embedding model needs its own collection and index.
+ *
+ * <p>Downloaded pages are cached on disk ({@code rag.cache-dir}); delete the cache to pick up new versions.
  * Each segment starts with its section title and carries {@code source}, {@code title}, {@code url} and
  * {@code page} metadata, which become the references shown to the user.
  */
@@ -68,6 +71,8 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
     private final String databaseName;
     private final String collectionName;
     private final Path cacheDir;
+    private final String embeddingModelName;
+    private final int embeddingDimension;
     private final DocumentSplitter splitter;
     private final HttpClient http = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -84,7 +89,9 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
                                  @Value("${mongodb.collection:java_documents}") String collectionName,
                                  @Value("${rag.cache-dir:.rag-cache}") String cacheDir,
                                  @Value("${rag.chunk.max-chars:900}") int maxChars,
-                                 @Value("${rag.chunk.overlap-chars:150}") int overlapChars) {
+                                 @Value("${rag.chunk.overlap-chars:150}") int overlapChars,
+                                 @Value("${embedding-model.model-name}") String embeddingModelName,
+                                 @Value("${mongodb.embedding-dimension:2560}") int embeddingDimension) {
         this.embeddingModel = embeddingModel;
         this.store = store;
         this.extractor = extractor;
@@ -94,6 +101,8 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
         this.databaseName = databaseName;
         this.collectionName = collectionName;
         this.cacheDir = Path.of(cacheDir);
+        this.embeddingModelName = embeddingModelName;
+        this.embeddingDimension = embeddingDimension;
         this.splitter = DocumentSplitters.recursive(maxChars, overlapChars);
     }
 
@@ -102,6 +111,8 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
         MongoDatabase database = mongoClient.getDatabase(databaseName);
         MongoCollection<org.bson.Document> ingestions = database.getCollection(INGESTIONS_COLLECTION);
         MongoCollection<org.bson.Document> segmentsCollection = database.getCollection(collectionName);
+
+        requireMatchingDimension(segmentsCollection);
 
         List<PageReport> reports = new ArrayList<>();
         for (Source source : properties.sources()) {
@@ -112,14 +123,29 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
         return new IngestionReport(reports);
     }
 
+    /** Re-ingesting into a collection of another embedding model would delete vectors that are still in use. */
+    private void requireMatchingDimension(MongoCollection<org.bson.Document> segments) {
+        org.bson.Document stored = segments.find().projection(new org.bson.Document("embedding", 1)).first();
+        if (stored != null && stored.get("embedding") instanceof List<?> vector && vector.size() != embeddingDimension) {
+            throw new IllegalStateException("Collection " + collectionName + " holds vectors with " + vector.size()
+                    + " dimensions, but " + embeddingModelName + " is configured with " + embeddingDimension
+                    + ". Use a separate mongodb.collection and mongodb.vector-index for each embedding model.");
+        }
+    }
+
     private PageReport ingestPage(Source source, String url, MongoCollection<org.bson.Document> ingestions,
                                   MongoCollection<org.bson.Document> segmentsCollection) throws IOException {
         List<Section> sections = extractor.extract(fetchCached(url), url, source.contentSelector());
         String sha256 = sha256(String.join("\n\n", sections.stream().map(s -> s.title() + "\n" + s.text()).toList()));
 
-        org.bson.Document record = ingestions.find(Filters.eq("_id", url)).first();
+        String recordId = collectionName + ":" + url;
+        org.bson.Document record = ingestions.find(Filters.eq("_id", recordId)).first();
+        if (record == null) {
+            record = ingestions.find(Filters.eq("_id", url)).first(); // from before records were kept per collection
+        }
         long stored = segmentsCollection.countDocuments(Filters.eq("metadata." + PAGE_KEY, url));
-        if (record != null && sha256.equals(record.getString("sha256")) && stored == record.getInteger("segments", -1)) {
+        if (record != null && sha256.equals(record.getString("sha256")) && stored == record.getInteger("segments", -1)
+                && embeddingModelName.equals(record.get("embeddingModel", embeddingModelName))) {
             return new PageReport(url, true, sha256, (int) stored);
         }
         if (stored > 0) {
@@ -127,7 +153,7 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
             // deleteMany, not drop: dropping the collection would also delete the Atlas vector index
             segmentsCollection.deleteMany(Filters.eq("metadata." + PAGE_KEY, url));
         }
-        ingestions.deleteOne(Filters.eq("_id", url));
+        ingestions.deleteOne(Filters.eq("_id", recordId));
 
         List<TextSegment> segments = segment(source, url, sections);
         for (int from = 0; from < segments.size(); from += EMBEDDING_BATCH_SIZE) {
@@ -135,8 +161,10 @@ public class JavaDocsKnowledgeBase implements KnowledgeBase {
             List<Embedding> embeddings = embeddingModel.embedAll(batch).content();
             store.addAll(embeddings, batch);
         }
-        ingestions.replaceOne(Filters.eq("_id", url),
-                new org.bson.Document("_id", url)
+        ingestions.replaceOne(Filters.eq("_id", recordId),
+                new org.bson.Document("_id", recordId)
+                        .append("collection", collectionName)
+                        .append("embeddingModel", embeddingModelName)
                         .append("sha256", sha256)
                         .append("source", source.name())
                         .append("segments", segments.size())
