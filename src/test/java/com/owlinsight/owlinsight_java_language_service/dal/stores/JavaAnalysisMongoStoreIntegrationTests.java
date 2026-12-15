@@ -6,6 +6,7 @@ import com.owlinsight.owlinsight_java_language_service.dal.documents.AuditEventD
 import com.owlinsight.owlinsight_java_language_service.dal.documents.AuditEventMongoRepository;
 import com.owlinsight.owlinsight_java_language_service.dal.documents.JavaAnalysisRequestDocument;
 import com.owlinsight.owlinsight_java_language_service.dal.documents.JavaAnalysisRequestMongoRepository;
+import com.owlinsight.owlinsight_java_language_service.dal.interfaces.JavaAnalysisStore;
 import com.owlinsight.owlinsight_java_language_service.domain.enums.AnalysisStatus;
 import com.owlinsight.owlinsight_java_language_service.domain.enums.BuildSystem;
 import com.owlinsight.owlinsight_java_language_service.domain.enums.CorrectionCheck;
@@ -48,7 +49,7 @@ class JavaAnalysisMongoStoreIntegrationTests {
     private static final String CODE = "class A { int x = 5 }";
 
     @Autowired
-    private JavaAnalysisMongoStore store;
+    private JavaAnalysisStore store; // the interface: @Transactional wraps the store in a proxy
 
     @MockitoSpyBean
     private JavaAnalysisRequestMongoRepository requests;
