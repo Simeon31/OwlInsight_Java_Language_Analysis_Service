@@ -1,0 +1,18 @@
+# Weekly update proposals, grouped so each kind arrives as one pull request
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      maven:
+        update-types: [ minor, patch ]
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: [ "*" ]
