@@ -1,22 +1,25 @@
-name: CI
+# Pull requests: tests, code scanning, dependency review, and an image build with a vulnerability scan.
+# main: the same, then the image is published and, after approval, released to the server.
+name: CI/CD
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main, deployment-preparation ]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main: it may be releasing
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
 
@@ -26,15 +29,73 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Test
-        run: sh ./mvnw -B verify -Pintegration-tests
+      - name: Compile
+        run: sh ./mvnw -B compile
 
-  image:
+      - name: Unit tests
+        run: sh ./mvnw -B test
+
+      # Tests tagged "integration": MongoDB in Docker (Testcontainers)
+      - name: Integration tests
+        run: sh ./mvnw -B test -Pintegration-tests -Dgroups=integration
+
+      # The tests already ran; this packages the jar and writes the coverage report of all test steps
+      - name: Package and coverage report
+        run: sh ./mvnw -B verify -DskipTests
+
+      - name: Coverage summary
+        if: always() && hashFiles('target/site/jacoco/jacoco.csv') != ''
+        run: |
+          awk -F, 'NR > 1 { missed += $8; covered += $9 }
+            END { printf "### Line coverage: %.1f%%\n", 100 * covered / (missed + covered) }' \
+            target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            target/surefire-reports/
+            target/failsafe-reports/
+            target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  codeql:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
+    permissions:
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: java-kotlin
+          build-mode: none
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
-      - name: Build the image (not pushed)
-        run: docker build -t owlinsight-java .
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+
+  release:
+    needs: [ test, codeql ]
+    uses: Simeon31/OwlInsight_Deployment/.github/workflows/release.yml@main
+    with:
+      service: java
+      lfs: false
+      publish: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+      packages: write
+      security-events: write
+      id-token: write
+    secrets: inherit

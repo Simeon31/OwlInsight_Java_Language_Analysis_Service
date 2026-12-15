@@ -40,6 +40,13 @@
     </properties>
     <dependencyManagement>
         <dependencies>
+            <!-- LangChain4j 1.13.0 brings opennlp-tools 2.5.4, which has critical vulnerabilities
+                 (CVE-2026-40682, CVE-2026-42027) fixed in 2.5.9. Remove once LangChain4j brings 2.5.9 or later. -->
+            <dependency>
+                <groupId>org.apache.opennlp</groupId>
+                <artifactId>opennlp-tools</artifactId>
+                <version>2.5.9</version>
+            </dependency>
             <dependency>
                 <groupId>dev.langchain4j</groupId>
                 <artifactId>langchain4j-bom</artifactId>
@@ -161,6 +168,26 @@
                     <!-- Integration tests need Docker (Testcontainers); run them with -Pintegration-tests -->
                     <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                 </configuration>
+            </plugin>
+            <!-- Test coverage: the report is in target/site/jacoco and is uploaded by CI -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.13</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
