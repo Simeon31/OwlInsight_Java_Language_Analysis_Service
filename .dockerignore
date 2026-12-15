@@ -1,0 +1,11 @@
+.git
+.idea
+target
+*.iml
+src/test
+.env
+.env.*
+secrets
+.claude
+.mcp.json
+.rag-cache
