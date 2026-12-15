@@ -8,7 +8,7 @@ COPY src ./src
 RUN mvn -B -DskipTests package
 
 # A JDK, not a JRE: the service runs javac (javax.tools) to find syntax errors
-FROM eclipse-temurin:21-jdk
+FROM eclipse-temurin:25-jdk
 
 WORKDIR /app
 COPY --from=build /workspace/target/*.jar app.jar
