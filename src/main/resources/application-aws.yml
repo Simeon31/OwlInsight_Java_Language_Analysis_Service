@@ -1,0 +1,52 @@
+# Staging and production on AWS. Activate with SPRING_PROFILES_ACTIVE=aws.
+# MONGODB_URI comes from Secrets Manager; Bedrock access comes from the task's IAM role.
+
+ai:
+  provider: bedrock
+  bedrock:
+    # Users' text must stay in the EU: use an EU region and never a "global." model ID
+    region: ${BEDROCK_REGION:eu-north-1}
+
+chat-model:
+  model-name: ${BEDROCK_CHAT_MODEL:qwen.qwen3-235b-a22b-2507-v1:0}
+  # The first request with a new JSON schema can take about 90 seconds
+  timeout-seconds: 120
+  log-requests: false
+
+# The embedding model, its dimension, the collection, the vector index and the minimum score belong
+# together: vectors of different models cannot be compared. Change them as one.
+embedding-model:
+  model-name: amazon.titan-embed-text-v2:0
+
+mongodb:
+  embedding-dimension: 1024
+  collection: java_documents_titan_v2
+  vector-index: java_vector_index_titan_v2
+
+rag:
+  retrieval:
+    # Provisional: NOT calibrated for Titan yet. Measure it on the ingested documents before launch.
+    min-score: ${RAG_MIN_SCORE:0.65}
+
+spring:
+  lifecycle:
+    # On shutdown, running analyses get this long to finish. Must be shorter than the lease of 2 minutes
+    # and than the stop timeout of the ECS task.
+    timeout-per-shutdown-phase: 90s
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true # /actuator/health/liveness and /actuator/health/readiness
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

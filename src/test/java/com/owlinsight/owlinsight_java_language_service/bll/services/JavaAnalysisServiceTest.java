@@ -279,7 +279,17 @@ class JavaAnalysisServiceTest {
                 versions.defaultVersion(), null, null, null, CLOCK.instant());
         store.save(stuck);
 
-        new UnfinishedAnalysisRecovery(store, CLOCK).failInterruptedAnalyses();
+        InMemoryAnalysisLeases leases = new InMemoryAnalysisLeases();
+        UnfinishedAnalysisRecovery recovery = new UnfinishedAnalysisRecovery(store, leases, CLOCK);
+        new ActiveAnalyses(leases, CLOCK).started(stuck.getRequestId());
+        recovery.failAbandonedAnalyses();
+        recovery.failAbandonedAnalyses();
+        assertThat(stuck.getStatus()).as("running in another instance").isEqualTo(AnalysisStatus.QUEUED);
+
+        leases.untilById.put(stuck.getRequestId(), CLOCK.instant()); // expired: that instance is gone
+        recovery.failAbandonedAnalyses();
+        assertThat(stuck.getStatus()).as("only suspected so far").isEqualTo(AnalysisStatus.QUEUED);
+        recovery.failAbandonedAnalyses();
 
         assertThat(store.byId.get(stuck.getRequestId()).getStatus()).isEqualTo(AnalysisStatus.FAILED);
         assertThat(store.events).singleElement().satisfies(event -> {
