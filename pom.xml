@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.owlinsight</groupId>
@@ -30,11 +30,11 @@
         <!-- javac checks code for releases up to the JDK the service runs on, so it needs a current JDK -->
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
-        <langchain4j.version>1.13.0</langchain4j.version>
-        <langchain4j.beta.version>1.13.0-beta23</langchain4j.beta.version>
+        <langchain4j.version>1.25.0</langchain4j.version>
+        <langchain4j.beta.version>1.25.0-beta35</langchain4j.beta.version>
         <!-- Keep equal to the version langchain4j-bedrock uses (mvn dependency:tree) -->
-        <awssdk.version>2.41.34</awssdk.version>
-        <springdoc.version>3.2.0</springdoc.version>
+        <awssdk.version>2.61.4</awssdk.version>
+        <springdoc.version>3.3.0</springdoc.version>
         <jsoup.version>1.24.1</jsoup.version>
         <surefire.excludedGroups>integration</surefire.excludedGroups>
     </properties>
@@ -173,7 +173,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.13</version>
+                <version>0.8.16</version>
                 <executions>
                     <execution>
                         <goals>
